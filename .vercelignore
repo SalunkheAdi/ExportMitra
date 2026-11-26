@@ -1,0 +1,5 @@
+server/pgdata
+server/pg.log
+server/data
+.git
+*.log

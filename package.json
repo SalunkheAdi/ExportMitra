@@ -1,0 +1,33 @@
+{
+  "name": "exim",
+  "version": "1.0.0",
+  "description": "NexTrade EXIM - Global Trade Compliance & Protected B2B Trade Network",
+  "main": "api/index.js",
+  "scripts": {
+    "server": "npm --prefix server start",
+    "client": "npm --prefix client run dev",
+    "seed": "npm --prefix server run seed",
+    "build": "npm --prefix client install && npm --prefix client run build",
+    "dev": "node run-dev.js",
+    "start": "node server/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.23.1"
+  },
+  "keywords": [
+    "exim",
+    "import",
+    "export",
+    "trade",
+    "compliance",
+    "customs",
+    "vercel"
+  ],
+  "author": "NexTrade EXIM",
+  "license": "ISC"
+}
