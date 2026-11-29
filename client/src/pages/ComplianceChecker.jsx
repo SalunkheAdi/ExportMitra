@@ -6,6 +6,7 @@ import {
   ALL_ACTIVE_COUNTRIES, 
   CORRIDOR_PRESETS 
 } from '../data/countries';
+import { STATUTORY_RULES, evaluateTradeCompliance } from '../data/rulesData';
 import { 
   ShieldCheck, 
   AlertTriangle, 
@@ -49,9 +50,12 @@ export default function ComplianceChecker() {
         const res = await api.getRules();
         if (res.rules && res.rules.length > 0) {
           setRulesCatalog(res.rules);
+        } else {
+          setRulesCatalog(STATUTORY_RULES);
         }
       } catch (err) {
-        console.error('Failed to load rules', err);
+        console.warn('Backend unavailable, loaded statutory offline catalog:', err);
+        setRulesCatalog(STATUTORY_RULES);
       }
     };
     fetchRules();
@@ -71,7 +75,15 @@ export default function ComplianceChecker() {
       });
       setResult(res.compliance || res);
     } catch (err) {
-      console.error('Check error', err);
+      console.warn('Compliance check offline fallback:', err);
+      const fallbackResult = evaluateTradeCompliance({
+        productName,
+        category,
+        hsCode,
+        originCountry,
+        destinationCountry
+      });
+      setResult(fallbackResult);
     } finally {
       setLoading(false);
     }

@@ -22,6 +22,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { ACTIVE_CORRIDORS, ALL_ACTIVE_COUNTRIES } from '../data/countries';
+import { evaluateTradeCompliance } from '../data/rulesData';
 
 const CATEGORIES = [
   'Agriculture & Food', 
@@ -82,7 +83,15 @@ export default function Home() {
       const data = res.compliance || res;
       setQuickResult(data);
     } catch (err) {
-      console.error('Quick check failed', err);
+      console.warn('API check offline, applying local statutory rule evaluation:', err);
+      const fallbackData = evaluateTradeCompliance({
+        productName,
+        category,
+        originCountry,
+        destinationCountry,
+        tradeType: 'EXPORT'
+      });
+      setQuickResult(fallbackData);
     } finally {
       setChecking(false);
     }
@@ -247,11 +256,13 @@ export default function Home() {
                         Status: {quickResult.status}
                       </span>
                       <span className="text-[10px] bg-white px-2 py-0.5 rounded-md border shadow-2xs font-semibold">
-                        Duty: {quickResult.tariffRate}
+                        Duty: {quickResult.tariffRate || 'Standard MFN'}
                       </span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-slate-700 mb-2">
-                      {quickResult.reasons[0]}
+                      {Array.isArray(quickResult.reasons) && quickResult.reasons.length > 0
+                        ? quickResult.reasons[0]
+                        : (quickResult.reason || 'Eligible under bilateral trade schedule.')}
                     </p>
                     <Link
                       to="/compliance-checker"

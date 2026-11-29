@@ -30,24 +30,6 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-maritime-950 via-nature-950 to-slate-950 text-white text-xs py-1.5 px-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-nature-400 animate-pulse"></span>
-            <span className="font-medium text-slate-200">
-              🌍 Worldwide Import-Export Compliance Platform &bull; Powered by PostgreSQL
-            </span>
-          </div>
-          <div className="hidden sm:flex items-center space-x-3 text-slate-300 text-[11px]">
-            <span>Aditya's Secret Admin Access:</span>
-            <kbd className="bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono font-bold border border-slate-700">
-              Ctrl + Shift + 1
-            </kbd>
-          </div>
-        </div>
-      </div>
-
       {/* Main Navbar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-18">

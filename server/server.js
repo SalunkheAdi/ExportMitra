@@ -398,6 +398,16 @@ app.post('/api/compliance/check', async (req, res) => {
       };
     }
 
+    // Ensure both reason and reasons are always populated
+    if (compliance) {
+      if (!compliance.reasons) {
+        compliance.reasons = [compliance.reason || 'Eligible under bilateral trade schedule.'];
+      }
+      if (!compliance.reason && compliance.reasons.length > 0) {
+        compliance.reason = compliance.reasons[0];
+      }
+    }
+
     // Return both flat object and nested compliance object so all client callers succeed!
     res.json({
       ...compliance,

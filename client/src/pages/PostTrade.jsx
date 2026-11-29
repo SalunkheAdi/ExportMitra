@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { ACTIVE_CORRIDORS, ALL_ACTIVE_COUNTRIES } from '../data/countries';
+import { evaluateTradeCompliance } from '../data/rulesData';
 
 const GLOBAL_COUNTRIES = ALL_ACTIVE_COUNTRIES;
 
@@ -73,7 +74,15 @@ export default function PostTrade() {
         });
         setComplianceResult(res);
       } catch (err) {
-        console.error('Compliance pre-check error', err);
+        console.warn('API check offline, applying local statutory rule evaluation:', err);
+        const fallbackRes = evaluateTradeCompliance({
+          productName: title,
+          category,
+          hsCode,
+          originCountry,
+          destinationCountry
+        });
+        setComplianceResult(fallbackRes);
       } finally {
         setCheckingCompliance(false);
       }

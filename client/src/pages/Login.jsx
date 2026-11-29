@@ -56,8 +56,8 @@ export default function Login() {
         <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-2">
           <p className="font-bold text-slate-700 flex items-center justify-between">
             <span>Quick Login Profiles:</span>
-            <span className="text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded font-mono font-bold">
-              Ctrl + Shift + 1 for Admin
+            <span className="text-[10px] text-nature-700 bg-nature-100 px-2 py-0.5 rounded font-medium">
+              Demo Credentials
             </span>
           </p>
           <div className="grid grid-cols-2 gap-2 text-[11px]">

@@ -56,10 +56,6 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
               <span>Create Free Member Profile</span>
             </Link>
           </div>
-
-          <div className="pt-4 border-t border-slate-800/80 text-[11px] text-slate-400 space-y-1">
-            <p>Admin Login Shortcut: <span className="font-mono bg-slate-800 px-2 py-0.5 rounded text-amber-300 font-bold">Ctrl + Shift + 1</span></p>
-          </div>
         </div>
       </div>
     );
@@ -75,7 +71,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
           </div>
           <h2 className="font-heading font-bold text-xl text-slate-900">Admin Area Only</h2>
           <p className="text-xs text-slate-600">
-            This section is accessible exclusively by Aditya (Head Admin). Press <kbd className="bg-slate-100 px-2 py-0.5 rounded font-mono font-bold">Ctrl + Shift + 1</kbd> to log in with admin credentials.
+            This section is accessible exclusively by Aditya (Head Admin). Please authenticate with verified administrator credentials.
           </p>
           <Link
             to="/marketplace"
