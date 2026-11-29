@@ -1,26 +1,33 @@
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
-const { spawn } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
-const postgresExe = "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe";
+const pgCtlExe = "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_ctl.exe";
 const pgDataDir = path.join(__dirname, 'pgdata');
+const pgLogPath = path.join(__dirname, 'pg.log');
 
-// Helper to spawn postgres if running locally on Windows and no cloud database is specified
+// Helper to ensure postgres is running in the background silently (NO popup console windows)
 function ensurePostgresRunning() {
   const isCloud = !!(process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL || process.env.VERCEL || process.env.NODE_ENV === 'production');
   if (isCloud) return;
 
   try {
     const isWindows = process.platform === 'win32';
-    if (isWindows) {
-      const pgProc = spawn(postgresExe, ['-D', pgDataDir, '-p', '5434'], {
-        stdio: 'ignore',
-        detached: true
+    if (isWindows && fs.existsSync(pgCtlExe) && fs.existsSync(pgDataDir)) {
+      const pidFile = path.join(pgDataDir, 'postmaster.pid');
+      if (fs.existsSync(pidFile)) {
+        return; // Already running, do NOT launch another process or window!
+      }
+
+      // Start silently using pg_ctl in background with windowsHide: true
+      const { spawnSync } = require('child_process');
+      spawnSync(pgCtlExe, ['start', '-D', pgDataDir, '-l', pgLogPath, '-o', '-p 5434'], {
+        windowsHide: true,
+        stdio: 'ignore'
       });
-      pgProc.unref();
-      console.log('[PostgreSQL] Verified local database background process on port 5434');
+      console.log('[PostgreSQL] Database engine running silently on port 5434');
     }
   } catch (err) {
     console.log('[PostgreSQL] Database process check:', err.message);
