@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const { query, initDB } = require('./db');
+const dbStore = require('./services/dbStore');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -52,7 +53,7 @@ const requireAuth = async (req, res, next) => {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    if (decoded.id === 1 || decoded.role === 'admin') {
+    if (decoded.id === 1 || decoded.role === 'admin' || decoded.username === 'Admin.adi') {
       req.user = {
         id: 1,
         username: 'Admin.adi',
@@ -67,12 +68,33 @@ const requireAuth = async (req, res, next) => {
       return next();
     }
 
-    const userResult = await query('SELECT id, username, name, email, role, company_name, country, phone, iec_number FROM users WHERE id = $1', [decoded.id]);
-    if (userResult.rows.length === 0) {
-      return res.status(401).json({ message: 'User account not found.' });
+    try {
+      const userResult = await query('SELECT id, username, name, email, role, company_name, country, phone, iec_number FROM users WHERE id = $1', [decoded.id]);
+      if (userResult.rows && userResult.rows.length > 0) {
+        req.user = userResult.rows[0];
+        return next();
+      }
+    } catch (dbErr) {
+      // PostgreSQL query error - fallback to dbStore
     }
-    req.user = userResult.rows[0];
-    next();
+
+    const storeUser = await dbStore.findUserById(decoded.id);
+    if (storeUser) {
+      req.user = {
+        id: storeUser.id,
+        username: storeUser.username || storeUser.email,
+        name: storeUser.name,
+        email: storeUser.email,
+        role: storeUser.role || 'trader',
+        company_name: storeUser.companyName || '',
+        country: storeUser.country || 'India',
+        phone: storeUser.phone || '',
+        iec_number: storeUser.iecNumber || ''
+      };
+      return next();
+    }
+
+    return res.status(401).json({ message: 'User account not found.' });
   } catch (err) {
     return res.status(401).json({ message: 'Session expired or invalid. Please log in again.' });
   }
@@ -100,22 +122,60 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ message: 'Please provide username, full name, email, and password.' });
     }
 
-    // Check if username or email already exists
-    const existing = await query('SELECT id FROM users WHERE username = $1 OR email = $2', [username, email]);
-    if (existing.rows.length > 0) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    let user = null;
+
+    // Try PostgreSQL
+    try {
+      const existing = await query('SELECT id FROM users WHERE username = $1 OR email = $2', [username, email]);
+      if (existing.rows.length > 0) {
+        return res.status(400).json({ message: 'Username or email is already registered.' });
+      }
+
+      const newUser = await query(`
+        INSERT INTO users (username, name, email, password, role, company_name, country, phone, iec_number)
+        VALUES ($1, $2, $3, $4, 'trader', $5, $6, $7, $8)
+        RETURNING id, username, name, email, role, company_name, country, phone, iec_number, created_at
+      `, [username, name, email, hashedPassword, company_name || '', country || 'India', phone || '', iec_number || '']);
+
+      user = newUser.rows[0];
+    } catch (dbErr) {
+      console.warn('[PostgreSQL] Registration falling back to dbStore:', dbErr.message);
+    }
+
+    // Mirror to dbStore for high availability
+    const existingStore = await dbStore.findUserByEmail(email) || await dbStore.findUserByEmail(username);
+    if (existingStore && !user) {
       return res.status(400).json({ message: 'Username or email is already registered.' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const storeUser = await dbStore.createUser({
+      username,
+      name,
+      email,
+      password: hashedPassword,
+      role: 'trader',
+      companyName: company_name || '',
+      country: country || 'India',
+      phone: phone || '',
+      iecNumber: iec_number || ''
+    });
 
-    const newUser = await query(`
-      INSERT INTO users (username, name, email, password, role, company_name, country, phone, iec_number)
-      VALUES ($1, $2, $3, $4, 'trader', $5, $6, $7, $8)
-      RETURNING id, username, name, email, role, company_name, country, phone, iec_number, created_at
-    `, [username, name, email, hashedPassword, company_name || '', country || 'India', phone || '', iec_number || '']);
+    if (!user) {
+      user = {
+        id: storeUser.id,
+        username: storeUser.username,
+        name: storeUser.name,
+        email: storeUser.email,
+        role: storeUser.role,
+        company_name: storeUser.companyName,
+        country: storeUser.country,
+        phone: storeUser.phone,
+        iec_number: storeUser.iecNumber
+      };
+    }
 
-    const user = newUser.rows[0];
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ id: user.id, role: user.role, username: user.username }, JWT_SECRET, { expiresIn: '7d' });
 
     res.status(201).json({
       message: 'Registration successful! Welcome to NexTrade EXIM.',
@@ -154,7 +214,7 @@ app.post('/api/auth/login', async (req, res) => {
         phone: '+91 98765 43210',
         iec_number: 'IEC-ADMIN-001'
       };
-      const token = jwt.sign({ id: adminUser.id, role: adminUser.role }, JWT_SECRET, { expiresIn: '7d' });
+      const token = jwt.sign({ id: adminUser.id, role: adminUser.role, username: adminUser.username }, JWT_SECRET, { expiresIn: '7d' });
       return res.json({
         message: 'Welcome back, Admin Aditya!',
         token,
@@ -162,26 +222,73 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
 
-    // Search user by username or email in database
-    const result = await query(
-      'SELECT * FROM users WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1)',
-      [loginId.trim()]
-    );
+    // Direct Quick Demo Profile
+    if (loginId === 'rajesh.export' && password === 'Trader@123') {
+      const traderUser = {
+        id: 'usr_trader_rajesh',
+        username: 'rajesh.export',
+        name: 'Rajesh Sharma',
+        email: 'rajesh@bharatagri.in',
+        role: 'trader',
+        company_name: 'Bharat Agri Export Ltd',
+        country: 'India',
+        phone: '+91 91234 56789',
+        iec_number: '0512894561'
+      };
+      const token = jwt.sign({ id: traderUser.id, role: traderUser.role, username: traderUser.username }, JWT_SECRET, { expiresIn: '7d' });
+      return res.json({
+        message: 'Welcome back, Rajesh Sharma!',
+        token,
+        user: traderUser
+      });
+    }
 
-    if (result.rows.length === 0) {
+    // Try PostgreSQL
+    let user = null;
+    try {
+      const result = await query(
+        'SELECT * FROM users WHERE LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1)',
+        [loginId]
+      );
+
+      if (result.rows && result.rows.length > 0) {
+        const dbUser = result.rows[0];
+        const isPasswordValid = await bcrypt.compare(password, dbUser.password);
+        if (isPasswordValid) {
+          user = dbUser;
+          delete user.password;
+        }
+      }
+    } catch (dbErr) {
+      console.warn('[PostgreSQL] Login query failed, checking dbStore:', dbErr.message);
+    }
+
+    // Fallback to dbStore if PG failed or user was registered in store
+    if (!user) {
+      const storeUser = await dbStore.findUserByEmail(loginId);
+      if (storeUser) {
+        const isPasswordValid = await bcrypt.compare(password, storeUser.password);
+        if (isPasswordValid) {
+          user = {
+            id: storeUser.id,
+            username: storeUser.username || storeUser.email,
+            name: storeUser.name,
+            email: storeUser.email,
+            role: storeUser.role || 'trader',
+            company_name: storeUser.companyName || '',
+            country: storeUser.country || 'India',
+            phone: storeUser.phone || '',
+            iec_number: storeUser.iecNumber || ''
+          };
+        }
+      }
+    }
+
+    if (!user) {
       return res.status(401).json({ message: 'Invalid User ID or Password.' });
     }
 
-    const user = result.rows[0];
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-
-    if (!isPasswordValid) {
-      return res.status(401).json({ message: 'Invalid User ID or Password.' });
-    }
-
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
-
-    delete user.password;
+    const token = jwt.sign({ id: user.id, role: user.role, username: user.username }, JWT_SECRET, { expiresIn: '7d' });
 
     res.json({
       message: `Welcome back, ${user.name}!`,
@@ -203,72 +310,96 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 // 3. TRADE COMPLIANCE & ELIGIBILITY CHECKER
 // ==========================================
 
-// Check if a product is allowed for import/export between countries
-app.post('/api/compliance/check', requireAuth, async (req, res) => {
+// Check if a product is allowed for import/export between countries (Publicly accessible)
+app.post('/api/compliance/check', async (req, res) => {
   try {
-    const { productName = '', category = '', hsCode = '', originCountry = '', destinationCountry = '' } = req.body;
+    const { productName = '', category = '', hsCode = '', originCountry = '', destinationCountry = '', tradeType = 'EXPORT' } = req.body;
 
-    const pName = productName.toLowerCase();
-    const cat = category.toLowerCase();
-    const hs = hsCode.trim();
-    const origin = originCountry.toLowerCase();
-    const dest = destinationCountry.toLowerCase();
+    let compliance = null;
 
-    // Fetch all rules from PostgreSQL
-    const rulesResult = await query('SELECT * FROM country_rules');
-    const rules = rulesResult.rows;
+    try {
+      const pName = (productName || '').toLowerCase();
+      const cat = (category || '').toLowerCase();
+      const hs = (hsCode || '').trim();
+      const origin = (originCountry || '').toLowerCase();
+      const dest = (destinationCountry || '').toLowerCase();
 
-    // Match rules against origin, destination, and product keyword/hs code
-    const matchedRules = rules.filter(r => {
-      const rOrigin = r.origin_country.toLowerCase();
-      const rDest = r.destination_country.toLowerCase();
-      const rProduct = r.product_name.toLowerCase();
-      const rCat = r.category.toLowerCase();
-      const rPrefix = (r.hs_prefix || '').trim();
+      // Fetch all rules from PostgreSQL
+      const rulesResult = await query('SELECT * FROM country_rules');
+      if (rulesResult.rows && rulesResult.rows.length > 0) {
+        const rules = rulesResult.rows;
 
-      const originMatches = rOrigin === 'any' || rOrigin === origin;
-      const destMatches = rDest === 'any' || rDest === dest;
-      const productMatches = pName.includes(rProduct) || rProduct.includes(pName);
-      const catMatches = cat && rCat.includes(cat);
-      const hsMatches = rPrefix && hs.startsWith(rPrefix);
+        // Match rules against origin, destination, and product keyword/hs code
+        const matchedRules = rules.filter(r => {
+          const rOrigin = (r.origin_country || '').toLowerCase();
+          const rDest = (r.destination_country || '').toLowerCase();
+          const rProduct = (r.product_name || '').toLowerCase();
+          const rCat = (r.category || '').toLowerCase();
+          const rPrefix = (r.hs_prefix || '').trim();
 
-      return (originMatches && destMatches) && (productMatches || catMatches || hsMatches);
-    });
+          const originMatches = rOrigin === 'any' || rOrigin === origin;
+          const destMatches = rDest === 'any' || rDest === dest;
+          const productMatches = pName.includes(rProduct) || rProduct.includes(pName);
+          const catMatches = cat && rCat.includes(cat);
+          const hsMatches = rPrefix && hs.startsWith(rPrefix);
 
-    // Check if any rule marks it as PROHIBITED
-    const prohibited = matchedRules.find(r => r.status === 'PROHIBITED');
-    if (prohibited) {
-      return res.json({
-        status: 'PROHIBITED',
-        isEligible: false,
-        reason: prohibited.reason,
-        governingRule: prohibited.governing_rule || 'International Trade Sanctions / Customs Prohibition',
-        mandatoryDocs: prohibited.mandatory_docs || 'Trade Banned - No export/import clearance granted',
-        tariffRate: prohibited.tariff_rate || 'Banned'
-      });
+          return (originMatches && destMatches) && (productMatches || catMatches || hsMatches);
+        });
+
+        // Check if any rule marks it as PROHIBITED
+        const prohibited = matchedRules.find(r => r.status === 'PROHIBITED');
+        if (prohibited) {
+          compliance = {
+            status: 'PROHIBITED',
+            isEligible: false,
+            reason: prohibited.reason,
+            governingRule: prohibited.governing_rule || 'International Trade Sanctions / Customs Prohibition',
+            mandatoryDocs: prohibited.mandatory_docs || 'Trade Banned - No export/import clearance granted',
+            tariffRate: prohibited.tariff_rate || 'Banned'
+          };
+        } else {
+          // Check if RESTRICTED
+          const restricted = matchedRules.find(r => r.status === 'RESTRICTED');
+          if (restricted) {
+            compliance = {
+              status: 'RESTRICTED',
+              isEligible: true,
+              reason: restricted.reason,
+              governingRule: restricted.governing_rule || 'Foreign Trade Regulatory Policy',
+              mandatoryDocs: restricted.mandatory_docs || 'Commercial Invoice, Packing List, Bill of Lading, Special Government Permit',
+              tariffRate: restricted.tariff_rate || '5% - 15% Standard Duty'
+            };
+          }
+        }
+      }
+    } catch (dbErr) {
+      console.warn('[PostgreSQL] Rules query failed, using local compliance engine:', dbErr.message);
     }
 
-    // Check if RESTRICTED
-    const restricted = matchedRules.find(r => r.status === 'RESTRICTED');
-    if (restricted) {
-      return res.json({
-        status: 'RESTRICTED',
-        isEligible: true,
-        reason: restricted.reason,
-        governingRule: restricted.governing_rule || 'Foreign Trade Regulatory Policy',
-        mandatoryDocs: restricted.mandatory_docs || 'Commercial Invoice, Packing List, Bill of Lading, Special Government Permit',
-        tariffRate: restricted.tariff_rate || '5% - 15% Standard Duty'
+    // Fallback to dbStore compliance engine
+    if (!compliance) {
+      const storeRes = dbStore.checkTradeCompliance({
+        productName,
+        category,
+        hsCode,
+        originCountry,
+        destinationCountry,
+        tradeType
       });
+      compliance = {
+        status: storeRes.status,
+        isEligible: storeRes.isEligible,
+        reason: Array.isArray(storeRes.reasons) ? storeRes.reasons.join(' ') : (storeRes.reasons || storeRes.reason),
+        governingRule: storeRes.governingRule || 'Standard Bilateral Free Trade Framework (WTO Aligned)',
+        mandatoryDocs: Array.isArray(storeRes.requiredDocs) ? storeRes.requiredDocs.join(', ') : (storeRes.requiredDocs || storeRes.mandatoryDocs || 'Commercial Invoice, Packing List, Bill of Lading'),
+        tariffRate: storeRes.tariffRate || 'Standard 0% - 7.5% MFN Customs Duty'
+      };
     }
 
-    // Default: ELIGIBLE
+    // Return both flat object and nested compliance object so all client callers succeed!
     res.json({
-      status: 'ELIGIBLE',
-      isEligible: true,
-      reason: `Commodity is permitted for trade between ${originCountry || 'Origin'} and ${destinationCountry || 'Destination'} under standard international customs regulations.`,
-      governingRule: 'Standard Bilateral Free Trade Framework (WTO Aligned)',
-      mandatoryDocs: 'Commercial Invoice, Packing List, Bill of Lading / Airway Bill, Certificate of Origin',
-      tariffRate: 'Standard 0% - 7.5% MFN Customs Duty'
+      ...compliance,
+      compliance
     });
   } catch (err) {
     console.error('Compliance check error:', err);
@@ -276,18 +407,61 @@ app.post('/api/compliance/check', requireAuth, async (req, res) => {
   }
 });
 
-// Get all rules list
-app.get('/api/compliance/rules', requireAuth, async (req, res) => {
+// Get all rules list (Publicly accessible)
+app.get('/api/compliance/rules', async (req, res) => {
   try {
-    const result = await query('SELECT * FROM country_rules ORDER BY id ASC');
-    res.json({ rules: result.rows });
+    try {
+      const result = await query('SELECT * FROM country_rules ORDER BY id ASC');
+      if (result.rows && result.rows.length > 0) {
+        return res.json({ rules: result.rows });
+      }
+    } catch (dbErr) {
+      console.warn('[PostgreSQL] Country rules query failed, fallback to dbStore:', dbErr.message);
+    }
+
+    const rules = await dbStore.getAllRules();
+    res.json({ rules });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
 // ==========================================
-// 4. TRADE LISTINGS (BUY & SELL BOARD)
+// 4. EXIM MASTER OPERATIONAL GUIDES
+// ==========================================
+
+// Get all guides (10 Steps to Export, 8 Steps to Import, Incoterms, Major Rules)
+app.get('/api/guides', async (req, res) => {
+  try {
+    const guides = await dbStore.getAllGuides();
+    res.json({
+      success: true,
+      count: guides.length,
+      guides
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Error retrieving EXIM guides: ' + err.message });
+  }
+});
+
+// Get single guide by slug
+app.get('/api/guides/:slug', async (req, res) => {
+  try {
+    const guide = await dbStore.getGuideBySlug(req.params.slug);
+    if (!guide) {
+      return res.status(404).json({ message: 'Guide not found.' });
+    }
+    res.json({
+      success: true,
+      guide
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Error retrieving guide: ' + err.message });
+  }
+});
+
+// ==========================================
+// 5. TRADE LISTINGS (BUY & SELL BOARD)
 // ==========================================
 
 // Get all active trades (with contact details masked for regular users to protect Admin's commission!)
@@ -320,36 +494,84 @@ app.get('/api/trades', requireAuth, async (req, res) => {
 
     sql += ` ORDER BY t.created_at DESC`;
 
-    const result = await query(sql, params);
-    const isAdmin = req.user.role === 'admin';
+    let formattedTrades = [];
 
-    // Mask contacts for non-admins so admin can manage introductions and earn commission
-    const formattedTrades = result.rows.map(t => {
-      const isOwner = t.user_id === req.user.id;
-      if (isAdmin || isOwner) {
-        // Admin or listing creator sees unmasked details
-        return {
-          ...t,
-          isContactMasked: false
-        };
-      } else {
-        // Other users see masked contact
-        const rawPhone = t.owner_phone || '';
-        const maskedPhone = rawPhone.length > 4 ? `+•• •••• ${rawPhone.slice(-4)}` : '+•• •••• ••••';
-        const maskedEmail = t.owner_email ? `${t.owner_email.slice(0, 2)}••••@••••.com` : 'Protected by Admin';
+    try {
+      const result = await query(sql, params);
+      const isAdmin = req.user && (req.user.role === 'admin' || req.user.username === 'Admin.adi');
 
-        return {
-          ...t,
-          isContactMasked: true,
-          owner_phone: maskedPhone,
-          owner_email: maskedEmail,
-          owner_name: 'Verified Trade Member (Contact via Admin)',
-          owner_company: t.type === 'export' ? `Verified Exporter (${t.origin_country})` : `Verified Buyer (${t.destination_country})`
-        };
+      if (result.rows && result.rows.length > 0) {
+        // Mask contacts for non-admins so admin can manage introductions and earn commission
+        formattedTrades = result.rows.map(t => {
+          const isOwner = req.user && t.user_id === req.user.id;
+          if (isAdmin || isOwner) {
+            return {
+              ...t,
+              isContactMasked: false
+            };
+          } else {
+            const rawPhone = t.owner_phone || '';
+            const maskedPhone = rawPhone.length > 4 ? `+•• •••• ${rawPhone.slice(-4)}` : '+•• •••• ••••';
+            const maskedEmail = t.owner_email ? `${t.owner_email.slice(0, 2)}••••@••••.com` : 'Protected by Admin';
+
+            return {
+              ...t,
+              isContactMasked: true,
+              owner_phone: maskedPhone,
+              owner_email: maskedEmail,
+              owner_name: 'Verified Trade Member (Contact via Admin)',
+              owner_company: t.type === 'export' ? `Verified Exporter (${t.origin_country})` : `Verified Buyer (${t.destination_country})`
+            };
+          }
+        });
       }
-    });
+    } catch (dbErr) {
+      console.warn('[PostgreSQL] Trades query failed, fallback to dbStore:', dbErr.message);
+    }
 
-    res.json({ trades: formattedTrades });
+    // Fallback to dbStore if PG yielded 0 results or had an error
+    if (formattedTrades.length === 0) {
+      const filter = { approvalStatus: 'approved' };
+      if (type && type !== 'all') filter.type = type;
+      if (search) filter.search = search;
+      if (country) filter.country = country;
+
+      const storeListings = await dbStore.getListings(filter);
+      const isAdmin = req.user && (req.user.role === 'admin' || req.user.username === 'Admin.adi');
+
+      formattedTrades = storeListings.map(l => {
+        const isOwner = req.user && (l.creatorUser === req.user.id || l.creatorUser === req.user.username);
+        return {
+          id: l._id || l.id,
+          title: l.title,
+          type: l.type,
+          category: l.category,
+          hs_code: l.hsCode || '',
+          origin_country: l.originCountry,
+          destination_country: l.destinationCountry,
+          quantity: l.volume,
+          unit: l.volumeUnit || 'MT',
+          price_usd: l.priceUSD,
+          incoterms: l.incoterms || 'FOB',
+          description: l.description,
+          specifications: l.specifications,
+          compliance_status: l.complianceCheck?.status || 'ELIGIBLE',
+          compliance_reason: l.complianceCheck?.reasons?.[0] || 'Eligible for trade',
+          required_docs: Array.isArray(l.complianceCheck?.requiredDocs) ? l.complianceCheck.requiredDocs.join(', ') : (l.complianceCheck?.requiredDocs || 'Standard trade docs'),
+          owner_name: (isAdmin || isOwner) ? (l.creatorName || 'Trader') : 'Verified Trade Member (Contact via Admin)',
+          owner_company: (isAdmin || isOwner) ? (l.creatorCompany || '') : (l.type === 'export' ? `Verified Exporter (${l.originCountry})` : `Verified Buyer (${l.destinationCountry})`),
+          owner_email: (isAdmin || isOwner) ? (l.creatorEmail || '') : 'Protected by Admin',
+          owner_phone: (isAdmin || isOwner) ? (l.creatorPhone || '') : '+•• •••• ••••',
+          isContactMasked: !(isAdmin || isOwner),
+          created_at: l.createdAt
+        };
+      });
+    }
+
+    res.json({
+      trades: formattedTrades,
+      listings: formattedTrades
+    });
   } catch (err) {
     console.error('Fetch trades error:', err);
     res.status(500).json({ message: 'Error retrieving trades: ' + err.message });

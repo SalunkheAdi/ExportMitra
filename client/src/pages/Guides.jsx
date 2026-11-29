@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { DEFAULT_GUIDES } from '../data/guidesData';
 import { 
   BookOpen, 
   CheckCircle2, 
@@ -14,19 +15,19 @@ import {
 } from 'lucide-react';
 
 export default function Guides() {
-  const [guides, setGuides] = useState([]);
+  const [guides, setGuides] = useState(DEFAULT_GUIDES);
   const [activeTab, setActiveTab] = useState('export'); // 'export', 'import', 'incoterms', 'regulations'
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchGuides = async () => {
       try {
         const res = await api.getGuides();
-        if (res.guides) {
+        if (res.guides && res.guides.length > 0) {
           setGuides(res.guides);
         }
       } catch (err) {
-        console.error('Error fetching EXIM guides', err);
+        console.warn('Loaded master EXIM guides data from local catalog.');
       } finally {
         setLoading(false);
       }

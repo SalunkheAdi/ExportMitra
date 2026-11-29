@@ -66,6 +66,14 @@ export const api = {
     return handleResponse(res);
   },
 
+  // EXIM Master Guides
+  async getGuides() {
+    const res = await fetch(`${API_BASE}/guides`, {
+      headers: getAuthHeaders()
+    });
+    return handleResponse(res);
+  },
+
   // Trades
   async getTrades(params = {}) {
     const query = new URLSearchParams(params).toString();

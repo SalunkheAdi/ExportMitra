@@ -76,6 +76,22 @@
       "subscriptionTier": "verified_exporter",
       "isVerified": true,
       "createdAt": "2026-11-06T09:24:38.226Z"
+    },
+    {
+      "_id": "163c6dae1e7d750cb78a0dba",
+      "id": "163c6dae1e7d750cb78a0dba",
+      "username": "test.trader.1795975586631",
+      "name": "Test Trader",
+      "email": "test1795975586631@trade.com",
+      "password": "$2a$10$PfZhtGycCc8V43vmlB3ioufp8zq1C11/9T8xgsePy2CX1j3GTaSSG",
+      "role": "trader",
+      "companyName": "",
+      "country": "India",
+      "phone": "",
+      "iecNumber": "",
+      "subscriptionTier": "free",
+      "isVerified": false,
+      "createdAt": "2026-11-29T18:06:26.783Z"
     }
   ],
   "listings": [

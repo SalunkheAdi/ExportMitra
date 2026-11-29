@@ -79,7 +79,8 @@ export default function Home() {
         destinationCountry,
         tradeType: 'EXPORT'
       });
-      setQuickResult(res.compliance);
+      const data = res.compliance || res;
+      setQuickResult(data);
     } catch (err) {
       console.error('Quick check failed', err);
     } finally {

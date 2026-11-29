@@ -75,7 +75,7 @@ export default function ComplianceChecker() {
         originCountry,
         destinationCountry
       });
-      setResult(res);
+      setResult(res.compliance || res);
     } catch (err) {
       console.error('Check error', err);
     } finally {
