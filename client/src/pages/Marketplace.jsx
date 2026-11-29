@@ -14,7 +14,7 @@ import {
   Tag, 
   ArrowUpDown
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ALL_ACTIVE_COUNTRIES } from '../data/countries';
 
 const CATEGORIES = [
   'All Categories',
@@ -191,13 +191,14 @@ export default function Marketplace() {
               {CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
             </select>
 
-            <input
-              type="text"
-              placeholder="Filter by Country (e.g. USA, India)"
+            <select
               value={countryFilter}
               onChange={(e) => setCountryFilter(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none text-slate-700 text-xs"
-            />
+              className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none font-medium text-slate-700"
+            >
+              <option value="">All Corridors (India & 11 Partners)</option>
+              {ALL_ACTIVE_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
 
             {(categoryFilter !== 'All Categories' || countryFilter || searchQuery) && (
               <button

@@ -337,9 +337,11 @@ app.post('/api/compliance/check', async (req, res) => {
           const rCat = (r.category || '').toLowerCase();
           const rPrefix = (r.hs_prefix || '').trim();
 
-          const originMatches = rOrigin === 'any' || rOrigin === origin;
-          const destMatches = rDest === 'any' || rDest === dest;
-          const productMatches = pName.includes(rProduct) || rProduct.includes(pName);
+          const originMatches = rOrigin === 'any' || rOrigin === origin || origin.includes(rOrigin) || rOrigin.includes(origin);
+          const destMatches = rDest === 'any' || rDest === dest || dest.includes(rDest) || rDest.includes(dest);
+          const words = pName.split(/[\s,.-]+/).filter(w => w.length > 2);
+          const wordMatch = words.some(w => rProduct.includes(w));
+          const productMatches = pName.includes(rProduct) || rProduct.includes(pName) || wordMatch;
           const catMatches = cat && rCat.includes(cat);
           const hsMatches = rPrefix && hs.startsWith(rPrefix);
 

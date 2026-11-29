@@ -82,13 +82,13 @@ class DBStore {
 
   // Compliance Rule Check Engine
   checkTradeCompliance({ productName = '', category = '', hsCode = '', originCountry = '', destinationCountry = '', tradeType = 'EXPORT' }) {
-    const pName = (productName || '').toLowerCase();
-    const cat = (category || '').toLowerCase();
+    const pName = (productName || '').toLowerCase().trim();
+    const cat = (category || '').toLowerCase().trim();
     const hs = (hsCode || '').trim();
-    const origin = (originCountry || '').toLowerCase();
-    const dest = (destinationCountry || '').toLowerCase();
+    const origin = (originCountry || '').toLowerCase().trim();
+    const dest = (destinationCountry || '').toLowerCase().trim();
 
-    // Check specific prohibited conditions across global trade rules
+    // Check specific conditions across corridor trade rules
     const matchedRules = this.data.rules.filter(rule => {
       const ruleOrigin = (rule.originCountry || 'ANY').toLowerCase();
       const ruleDest = (rule.destinationCountry || 'ANY').toLowerCase();
@@ -96,16 +96,22 @@ class DBStore {
       const ruleProduct = (rule.productName || '').toLowerCase();
       const rulePrefix = (rule.hsCodePrefix || '').trim();
 
-      const originMatch = ruleOrigin === 'any' || ruleOrigin === origin;
-      const destMatch = ruleDest === 'any' || ruleDest === dest;
-      const catMatch = !ruleCat || cat.includes(ruleCat) || ruleCat.includes(cat);
-      const productMatch = !ruleProduct || pName.includes(ruleProduct) || ruleProduct.includes(pName);
-      const hsMatch = !rulePrefix || (hs && hs.startsWith(rulePrefix));
+      const originMatch = ruleOrigin === 'any' || ruleOrigin === origin || origin.includes(ruleOrigin) || ruleOrigin.includes(origin);
+      const destMatch = ruleDest === 'any' || ruleDest === dest || dest.includes(ruleDest) || ruleDest.includes(dest);
+      if (!originMatch || !destMatch) return false;
 
-      return (originMatch && destMatch) && (catMatch || productMatch || hsMatch);
+      const words = pName.split(/[\s,.-]+/).filter(w => w.length > 2);
+      const wordMatch = words.some(w => ruleProduct.includes(w) || w.includes(ruleProduct));
+      const productMatch = pName && (ruleProduct.includes(pName) || pName.includes(ruleProduct) || wordMatch);
+      const hsMatch = hs && rulePrefix && hs.startsWith(rulePrefix);
+
+      if (productMatch || hsMatch) return true;
+      if (!pName && !hs && cat && (cat.includes(ruleCat) || ruleCat.includes(cat))) return true;
+
+      return false;
     });
 
-    // Check if any rule prohibits this trade
+    // Check if any matched rule prohibits this trade
     const prohibited = matchedRules.find(r => r.status === 'PROHIBITED');
     if (prohibited) {
       return {
@@ -115,7 +121,7 @@ class DBStore {
           prohibited.summaryReason,
           prohibited.detailedRule
         ],
-        requiredDocs: prohibited.mandatoryDocuments || [],
+        requiredDocs: prohibited.mandatoryDocuments || ['Trade Banned - No export permits issued'],
         tariffRate: prohibited.estimatedTariffRate || 'Banned / Non-importable',
         governingRule: prohibited.governingAuthority || 'International Trade Sanctions / Customs Prohibitions'
       };
@@ -133,7 +139,23 @@ class DBStore {
         ],
         requiredDocs: restricted.mandatoryDocuments || ['Certificate of Origin', 'Special Export/Import License', 'Bill of Lading / Airway Bill'],
         tariffRate: restricted.estimatedTariffRate || '5% - 15% Standard MFN Duty',
-        governingRule: restricted.governingAuthority || 'Restricted Foreign Trade Policy (DGFT / US CBP / EU SPS)'
+        governingRule: restricted.governingAuthority || 'Restricted Foreign Trade Policy'
+      };
+    }
+
+    // Check if eligible specific rule exists
+    const eligible = matchedRules.find(r => r.status === 'ELIGIBLE');
+    if (eligible) {
+      return {
+        status: 'ELIGIBLE',
+        isEligible: true,
+        reasons: [
+          eligible.summaryReason,
+          eligible.detailedRule
+        ],
+        requiredDocs: eligible.mandatoryDocuments || ['Commercial Invoice', 'Packing List', 'Certificate of Origin', 'Bill of Lading'],
+        tariffRate: eligible.estimatedTariffRate || '0% - 5% Preferential Tariff',
+        governingRule: eligible.governingAuthority || 'Bilateral Free Trade Agreement'
       };
     }
 
@@ -142,18 +164,18 @@ class DBStore {
       status: 'ELIGIBLE',
       isEligible: true,
       reasons: [
-        `Standard export/import allowed between ${originCountry || 'Origin'} and ${destinationCountry || 'Destination'}.`,
-        'No active general trade ban or sanitary embargo found for this commodity specification.'
+        `Standard export/import allowed between ${originCountry || 'India'} and ${destinationCountry || 'Destination'}.`,
+        'No active general trade ban or sanitary embargo found for this commodity specification on this corridor.'
       ],
       requiredDocs: [
         'Commercial Invoice',
         'Packing List',
         'Bill of Lading / Airway Bill (BL/AWB)',
-        'Certificate of Origin (Preferential / Non-Preferential)',
+        'Certificate of Origin',
         'Shipping Bill / Bill of Entry'
       ],
-      tariffRate: 'Free to 5% (Check local destination customs schedule)',
-      governingRule: 'Standard Bilateral Free Trade Rules (WTO / National Customs Schedule)'
+      tariffRate: 'Free to 7.5% (Check destination customs schedule)',
+      governingRule: 'Standard Bilateral Free Trade Rules (WTO / Bilateral Corridor Schedule)'
     };
   }
 

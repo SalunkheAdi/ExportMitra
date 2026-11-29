@@ -21,8 +21,8 @@ import {
   Award,
   Sparkles
 } from 'lucide-react';
+import { ACTIVE_CORRIDORS, ALL_ACTIVE_COUNTRIES } from '../data/countries';
 
-const COUNTRIES = ['India', 'USA', 'UAE', 'Germany', 'China', 'United Kingdom', 'Vietnam', 'Australia', 'Japan', 'Brazil', 'Singapore', 'Canada'];
 const CATEGORIES = [
   'Agriculture & Food', 
   'Textiles & Apparel', 
@@ -178,9 +178,10 @@ export default function Home() {
                       <select
                         value={originCountry}
                         onChange={(e) => setOriginCountry(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-nature-500 focus:outline-none bg-slate-50 font-medium"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-nature-500 focus:outline-none bg-slate-50 font-bold text-slate-900"
                       >
-                        {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+                        {ACTIVE_CORRIDORS.origins.map(c => <option key={c} value={c}>{c}</option>)}
+                        {ACTIVE_CORRIDORS.destinations.map(c => <option key={c} value={c}>{c} (Import)</option>)}
                       </select>
                     </div>
 
@@ -189,9 +190,10 @@ export default function Home() {
                       <select
                         value={destinationCountry}
                         onChange={(e) => setDestinationCountry(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-nature-500 focus:outline-none bg-slate-50 font-medium"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-nature-500 focus:outline-none bg-slate-50 font-bold text-slate-900"
                       >
-                        {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+                        {ACTIVE_CORRIDORS.destinations.map(c => <option key={c} value={c}>{c}</option>)}
+                        <option value="India">India</option>
                       </select>
                     </div>
                   </div>

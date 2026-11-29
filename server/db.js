@@ -204,19 +204,27 @@ async function initDB() {
     // 7. Seed Country Rules if empty
     const rulesCount = await query(`SELECT COUNT(*) FROM country_rules`);
     if (parseInt(rulesCount.rows[0].count, 10) === 0) {
-      await query(`
-        INSERT INTO country_rules (product_name, category, hs_prefix, origin_country, destination_country, status, reason, governing_rule, mandatory_docs, tariff_rate)
-        VALUES 
-        ('Rough Sandalwood & Red Sanders Logs', 'Forestry & Timber', '4403', 'India', 'ANY', 'PROHIBITED', 'Absolute export ban on raw sandalwood and red sanders logs to protect endangered wild flora.', 'CITES Appendix II / Wildlife Protection Act', 'Banned - No permits issued for commercial export', 'Prohibited'),
-        ('Post-Consumer Mixed Plastic Waste', 'Scrap & Recyclables', '3915', 'ANY', 'China', 'PROHIBITED', 'Total ban on the import of mixed unsorted municipal solid plastic waste.', 'China National Sword Policy / Ministry of Ecology', 'Import Prohibited by Law', 'Prohibited'),
-        ('Non-Basmati Broken Rice', 'Agriculture & Food', '1006', 'India', 'ANY', 'RESTRICTED', 'Export permitted only through government-to-government quota (NCEL) to protect domestic food security.', 'DGFT Foreign Trade Policy', 'APEDA RCAC, Certificate of Origin, Phytosanitary', '20% Export Duty'),
-        ('Lithium-ion Batteries (UN 3480)', 'Electronics & Energy', '8507', 'ANY', 'ANY', 'RESTRICTED', 'Class 9 Dangerous Goods. Mandatory UN 38.3 testing report and hazardous packaging required.', 'IATA DGR / IMDG Maritime Code', 'UN 38.3 Test Report, MSDS, Dangerous Goods Declaration', '2.5% - 5.0% Tariff'),
-        ('Military / Dual-Use Surveillance Drones', 'Aerospace & Defense', '8806', 'USA', 'Russia', 'PROHIBITED', 'Strict export embargo under EAR and OFAC trade sanctions.', 'US BIS / Export Control Reform Act', 'Prohibited - Sanctioned corridor', 'Prohibited'),
-        ('Pharmaceutical Formulations & Medicaments', 'Pharmaceuticals & Healthcare', '3004', 'India', 'Germany', 'RESTRICTED', 'Requires valid EU-GMP certification and BfArM / EMA market authorization.', 'European Medicines Agency (EMA) / CDSCO', 'EU-GMP Certificate, Batch Release (COA), WHO-COPP', '0% Preferential Duty'),
-        ('Organic Spices & Herbs', 'Agriculture & Food', '0910', 'India', 'USA', 'ELIGIBLE', 'Standard export allowed. Must comply with US FDA Prior Notice and Spices Board sampling.', 'US FDA FSMA / Spices Board of India', 'Phytosanitary Certificate, FDA Prior Notice, COA, BL', '0% MFN Tariff'),
-        ('Readymade Cotton Apparel', 'Textiles & Apparel', '6204', 'India', 'UAE', 'ELIGIBLE', '0% Duty under India-UAE Comprehensive Economic Partnership Agreement (CEPA).', 'India-UAE CEPA Free Trade Agreement', 'CEPA Preferential Certificate of Origin, Invoice, BL', '0% Preferential Tariff')
-      `);
-      console.log('[PostgreSQL] Country rules seeded successfully.');
+      const storeData = require('./data/store.json');
+      if (storeData.rules && storeData.rules.length > 0) {
+        for (const r of storeData.rules) {
+          await query(`
+            INSERT INTO country_rules (product_name, category, hs_prefix, origin_country, destination_country, status, reason, governing_rule, mandatory_docs, tariff_rate)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+          `, [
+            r.productName,
+            r.category,
+            r.hsCodePrefix || '',
+            r.originCountry,
+            r.destinationCountry,
+            r.status,
+            r.summaryReason || r.detailedRule,
+            r.governingAuthority || '',
+            Array.isArray(r.mandatoryDocuments) ? r.mandatoryDocuments.join(', ') : (r.mandatoryDocuments || ''),
+            r.estimatedTariffRate || 'Standard MFN Duty'
+          ]);
+        }
+        console.log(`[PostgreSQL] ${storeData.rules.length} country rules seeded successfully.`);
+      }
     }
 
     isDbInitialized = true;

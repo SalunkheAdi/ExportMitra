@@ -3,12 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Globe2, ShieldCheck, Lock, Mail, Building2, Phone, User, ArrowRight } from 'lucide-react';
 
-const GLOBAL_COUNTRIES = [
-  'India', 'USA', 'China', 'United Arab Emirates', 'Germany', 'United Kingdom',
-  'Japan', 'Australia', 'Brazil', 'Canada', 'Singapore', 'France',
-  'Italy', 'South Africa', 'Saudi Arabia', 'South Korea', 'Vietnam', 'Mexico',
-  'Netherlands', 'Turkey', 'Indonesia', 'Spain', 'Switzerland', 'Poland', 'Egypt'
-];
+import { ALL_ACTIVE_COUNTRIES } from '../data/countries';
+
+const GLOBAL_COUNTRIES = ALL_ACTIVE_COUNTRIES;
 
 export default function Register() {
   const { register } = useAuth();

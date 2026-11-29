@@ -12,12 +12,9 @@ import {
   Package
 } from 'lucide-react';
 
-const GLOBAL_COUNTRIES = [
-  'India', 'USA', 'China', 'United Arab Emirates', 'Germany', 'United Kingdom',
-  'Japan', 'Australia', 'Brazil', 'Canada', 'Singapore', 'France',
-  'Italy', 'South Africa', 'Saudi Arabia', 'South Korea', 'Vietnam', 'Mexico',
-  'Netherlands', 'Turkey', 'Indonesia', 'Spain', 'Switzerland', 'Poland', 'Egypt'
-];
+import { ACTIVE_CORRIDORS, ALL_ACTIVE_COUNTRIES } from '../data/countries';
+
+const GLOBAL_COUNTRIES = ALL_ACTIVE_COUNTRIES;
 
 const CATEGORIES = [
   'Agriculture & Food', 
