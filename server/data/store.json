@@ -92,6 +92,22 @@
       "subscriptionTier": "free",
       "isVerified": false,
       "createdAt": "2026-11-29T18:06:26.783Z"
+    },
+    {
+      "_id": "6fee1aa8704a06b043dea385",
+      "id": "6fee1aa8704a06b043dea385",
+      "username": "aditya",
+      "name": "Salunkhe Aditya Sudhakar",
+      "email": "adityasalunkhe1vj@gmail.com",
+      "password": "$2a$10$dhQEtykZ86bCVgThs9gI5eTHAGx01D2Ref62b.oMOPaaF5xeOrh9u",
+      "role": "trader",
+      "companyName": "agriexport",
+      "country": "India",
+      "phone": "+919561514340",
+      "iecNumber": "",
+      "subscriptionTier": "free",
+      "isVerified": false,
+      "createdAt": "2026-12-01T07:59:18.219Z"
     }
   ],
   "listings": [

@@ -100,6 +100,26 @@ const requireAuth = async (req, res, next) => {
   }
 };
 
+// Optional auth (populates req.user if logged in, otherwise proceeds anonymously with masked contacts)
+const optionalAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = {
+      id: decoded.id,
+      role: decoded.role || 'trader',
+      username: decoded.username || ''
+    };
+  } catch (err) {
+    // Proceed unauthenticated
+  }
+  next();
+};
+
 // Verify if logged-in user is the Admin (Aditya)
 const requireAdmin = (req, res, next) => {
   if (req.user && req.user.role === 'admin') {
@@ -477,7 +497,7 @@ app.get('/api/guides/:slug', async (req, res) => {
 // ==========================================
 
 // Get all active trades (with contact details masked for regular users to protect Admin's commission!)
-app.get('/api/trades', requireAuth, async (req, res) => {
+app.get('/api/trades', optionalAuth, async (req, res) => {
   try {
     const { type, search, country } = req.query;
 
@@ -552,28 +572,29 @@ app.get('/api/trades', requireAuth, async (req, res) => {
       const isAdmin = req.user && (req.user.role === 'admin' || req.user.username === 'Admin.adi');
 
       formattedTrades = storeListings.map(l => {
-        const isOwner = req.user && (l.creatorUser === req.user.id || l.creatorUser === req.user.username);
+        const isOwner = req.user && (l.owner === req.user.id || l.creatorUser === req.user.id || l.creatorUser === req.user.username);
         return {
           id: l._id || l.id,
           title: l.title,
           type: l.type,
           category: l.category,
-          hs_code: l.hsCode || '',
-          origin_country: l.originCountry,
-          destination_country: l.destinationCountry,
-          quantity: l.volume,
-          unit: l.volumeUnit || 'MT',
-          price_usd: l.priceUSD,
+          hs_code: l.hsCode || l.hs_code || '',
+          origin_country: l.originCountry || l.origin_country,
+          destination_country: l.destinationCountry || l.destination_country,
+          quantity: l.quantity ?? l.volume ?? 0,
+          unit: l.unit || l.volumeUnit || 'MT',
+          price_usd: l.targetPriceUSD ?? l.price_usd ?? l.priceUSD ?? 0,
           incoterms: l.incoterms || 'FOB',
           description: l.description,
           specifications: l.specifications,
+          complianceCheck: l.complianceCheck,
           compliance_status: l.complianceCheck?.status || 'ELIGIBLE',
           compliance_reason: l.complianceCheck?.reasons?.[0] || 'Eligible for trade',
           required_docs: Array.isArray(l.complianceCheck?.requiredDocs) ? l.complianceCheck.requiredDocs.join(', ') : (l.complianceCheck?.requiredDocs || 'Standard trade docs'),
-          owner_name: (isAdmin || isOwner) ? (l.creatorName || 'Trader') : 'Verified Trade Member (Contact via Admin)',
-          owner_company: (isAdmin || isOwner) ? (l.creatorCompany || '') : (l.type === 'export' ? `Verified Exporter (${l.originCountry})` : `Verified Buyer (${l.destinationCountry})`),
-          owner_email: (isAdmin || isOwner) ? (l.creatorEmail || '') : 'Protected by Admin',
-          owner_phone: (isAdmin || isOwner) ? (l.creatorPhone || '') : '+•• •••• ••••',
+          owner_name: (isAdmin || isOwner) ? (l.contactDetails?.contactPerson || l.creatorName || 'Trader') : 'Verified Trade Member (Contact via Admin)',
+          owner_company: (isAdmin || isOwner) ? (l.contactDetails?.companyName || l.creatorCompany || '') : (l.type === 'export' ? `Verified Exporter (${l.originCountry})` : `Verified Buyer (${l.destinationCountry})`),
+          owner_email: (isAdmin || isOwner) ? (l.contactDetails?.email || l.creatorEmail || '') : 'Protected by Admin',
+          owner_phone: (isAdmin || isOwner) ? (l.contactDetails?.phone || l.creatorPhone || '') : '+•• •••• ••••',
           isContactMasked: !(isAdmin || isOwner),
           created_at: l.createdAt
         };
