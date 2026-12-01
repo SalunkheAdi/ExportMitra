@@ -58,7 +58,7 @@ export default function ConnectModal({ listing, isOpen, onClose }) {
             </div>
             <h3 className="font-heading font-extrabold text-2xl text-slate-900">Inquiry Transmitted to Admin!</h3>
             <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
-              Your trade intent for <strong>{tradeTitle}</strong> has been saved directly to PostgreSQL for <strong>Aditya (Platform Owner & Head Admin)</strong>.
+              Your trade intent for <strong>{tradeTitle}</strong> has been securely transmitted to our <strong>Brokerage Desk</strong> for verification and introduction.
             </p>
             <div className="bg-nature-50 border border-nature-200 rounded-2xl p-4 text-xs text-nature-950 text-left space-y-2">
               <p className="font-bold flex items-center gap-1.5">
@@ -85,7 +85,7 @@ export default function ConnectModal({ listing, isOpen, onClose }) {
               </div>
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900">Request Trade Connection</h3>
-                <p className="text-xs text-slate-500">Brokered via Admin Desk (PostgreSQL)</p>
+                <p className="text-xs text-slate-500">Brokered via Verified Trade Desk</p>
               </div>
             </div>
 

@@ -19,10 +19,15 @@ import {
   TrendingUp, 
   Compass, 
   Award,
-  Sparkles
+  Sparkles,
+  PackageCheck,
+  ShoppingCart,
+  ArrowUpRight,
+  ArrowDownLeft
 } from 'lucide-react';
 import { ACTIVE_CORRIDORS, ALL_ACTIVE_COUNTRIES } from '../data/countries';
 import { evaluateTradeCompliance } from '../data/rulesData';
+import { SAMPLE_TRADES } from '../data/tradesData';
 
 const CATEGORIES = [
   'Agriculture & Food', 
@@ -38,6 +43,7 @@ const CATEGORIES = [
 export default function Home() {
   const navigate = useNavigate();
   const [featuredListings, setFeaturedListings] = useState([]);
+  const [tradeTab, setTradeTab] = useState('all'); // 'all' | 'export' | 'import'
   const [loading, setLoading] = useState(true);
 
   // Quick Checker Widget State
@@ -57,17 +63,24 @@ export default function Home() {
     const fetchTrades = async () => {
       try {
         const res = await api.getTrades({});
-        if (res.listings) {
-          setFeaturedListings(res.listings.slice(0, 4));
+        if (res.listings && res.listings.length > 0) {
+          setFeaturedListings(res.listings);
+        } else {
+          setFeaturedListings(SAMPLE_TRADES);
         }
       } catch (err) {
-        console.error('Failed to load featured trades', err);
+        console.warn('Backend offline, displaying verified baseline trades:', err);
+        setFeaturedListings(SAMPLE_TRADES);
       } finally {
         setLoading(false);
       }
     };
     fetchTrades();
   }, []);
+
+  const displayedListings = featuredListings
+    .filter((l) => (tradeTab === 'all' ? true : l.type === tradeTab))
+    .slice(0, 6);
 
   const handleQuickCheck = async (e) => {
     e.preventDefault();
@@ -138,23 +151,60 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-4 pt-4">
+              {/* Two Core Designed Trade Gateway Options: Post Import Trade & Post Export Trade */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3">
                 <Link
-                  to="/compliance-checker"
-                  className="bg-nature-600 hover:bg-nature-500 text-white font-semibold px-6 py-3.5 rounded-xl shadow-lg hover:shadow-nature-600/30 transition transform active:scale-95 flex items-center gap-2 text-sm"
+                  to="/post-trade?type=import"
+                  className="group relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-maritime-800/90 via-maritime-900/95 to-slate-900 border border-maritime-400/35 hover:border-maritime-300 shadow-xl hover:shadow-maritime-500/20 transition-all duration-300 transform hover:-translate-y-1 flex flex-col justify-between"
                 >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Verify Product Rules</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-maritime-400/10 blur-xl group-hover:bg-maritime-400/20 transition"></div>
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-11 h-11 rounded-xl bg-maritime-500/20 border border-maritime-400/40 flex items-center justify-center text-maritime-300 group-hover:scale-105 transition-transform">
+                        <ShoppingCart className="w-5 h-5" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-maritime-500/20 text-maritime-200 border border-maritime-400/30">
+                        <ArrowDownLeft className="w-3 h-3" /> Buyer Portal
+                      </span>
+                    </div>
+                    <h3 className="font-heading font-bold text-lg text-white group-hover:text-maritime-200 transition">
+                      Post Import Trade
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                      Source commodities from verified international suppliers with customs rule screening.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs font-bold text-maritime-300 group-hover:text-white transition">
+                    <span>Open Import Trade Form</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </Link>
 
                 <Link
-                  to="/marketplace"
-                  className="bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold px-6 py-3.5 rounded-xl backdrop-blur-md transition flex items-center gap-2 text-sm"
+                  to="/post-trade?type=export"
+                  className="group relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-nature-800/90 via-emerald-900/95 to-slate-900 border border-nature-400/35 hover:border-nature-300 shadow-xl hover:shadow-nature-500/20 transition-all duration-300 transform hover:-translate-y-1 flex flex-col justify-between"
                 >
-                  <Compass className="w-4 h-4 text-maritime-300" />
-                  <span>Explore Trade Leads</span>
+                  <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-nature-400/10 blur-xl group-hover:bg-nature-400/20 transition"></div>
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-11 h-11 rounded-xl bg-nature-500/20 border border-nature-400/40 flex items-center justify-center text-nature-300 group-hover:scale-105 transition-transform">
+                        <PackageCheck className="w-5 h-5" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-nature-500/20 text-nature-200 border border-nature-400/30">
+                        <ArrowUpRight className="w-3 h-3" /> Seller Portal
+                      </span>
+                    </div>
+                    <h3 className="font-heading font-bold text-lg text-white group-hover:text-nature-200 transition">
+                      Post Export Trade
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                      List Indian goods for export to USA, UAE, UK, Netherlands & 7 more corridors.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs font-bold text-nature-300 group-hover:text-white transition">
+                    <span>Open Export Trade Form</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </Link>
               </div>
             </div>
@@ -279,8 +329,144 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Check Already Exported & Imported Trades (Positioned right below Post Import/Export Hero) */}
+      <section className="py-14 bg-white border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-8 gap-5">
+            <div>
+              <span className="text-xs font-bold text-maritime-700 uppercase tracking-widest bg-maritime-50 px-3 py-1 rounded-full">
+                Live Global Trade Registry
+              </span>
+              <h2 className="font-heading font-bold text-3xl text-slate-900 mt-2">
+                Already Exported &amp; Imported Trades
+              </h2>
+              <p className="text-slate-600 text-sm mt-1">
+                Inspect active verified export offers and import inquiries already cleared across our India corridors.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Interactive Export / Import Filter Tabs */}
+              <div className="inline-flex bg-slate-100 p-1 rounded-2xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setTradeTab('all')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    tradeTab === 'all'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All Trades ({featuredListings.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTradeTab('export')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    tradeTab === 'export'
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  📦 Exported Trades ({featuredListings.filter(l => l.type === 'export').length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTradeTab('import')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    tradeTab === 'import'
+                      ? 'bg-maritime-800 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  🛒 Imported Trades ({featuredListings.filter(l => l.type === 'import').length})
+                </button>
+              </div>
+
+              <Link
+                to="/marketplace"
+                className="text-xs font-bold text-nature-800 hover:text-nature-900 flex items-center gap-1 group px-3 py-2 rounded-xl hover:bg-nature-50 transition"
+              >
+                <span>Open Full Trade Board</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </Link>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {[1, 2].map(n => (
+                <div key={n} className="h-64 bg-slate-100 rounded-3xl animate-pulse"></div>
+              ))}
+            </div>
+          ) : displayedListings.length === 0 ? (
+            <div className="bg-slate-50 rounded-3xl p-10 text-center border border-slate-200 space-y-3">
+              <Globe2 className="w-10 h-10 text-slate-300 mx-auto" />
+              <p className="text-sm font-bold text-slate-700">No {tradeTab} trades found right now.</p>
+              <Link
+                to={`/post-trade?type=${tradeTab === 'import' ? 'import' : 'export'}`}
+                className="inline-flex items-center gap-1.5 bg-nature-700 text-white text-xs font-bold px-4 py-2 rounded-xl"
+              >
+                Post a {tradeTab === 'import' ? 'Import' : 'Export'} Trade &rarr;
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {displayedListings.map((listing) => (
+                <TradeCard
+                  key={listing._id || listing.id}
+                  listing={listing}
+                  onConnect={(l) => {
+                    setSelectedTrade(l);
+                    setIsConnectOpen(true);
+                  }}
+                  onViewCompliance={(l) => {
+                    setSelectedTrade(l);
+                    setIsComplianceOpen(true);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Dual CTA Strip */}
+          <div className="mt-10 p-6 rounded-3xl bg-nature-50 border border-nature-200 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-nature-700 text-white flex items-center justify-center font-bold">
+                <Globe2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h4 className="font-heading font-bold text-base text-slate-900">
+                  Ready to Export Goods or Import from Verified Suppliers?
+                </h4>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Choose Import or Export to launch the dedicated trade posting form with instant bilateral compliance checks.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to="/post-trade?type=import"
+                className="bg-maritime-800 hover:bg-maritime-900 text-white font-semibold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 whitespace-nowrap shadow-sm transition"
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                <span>Post Import Trade</span>
+              </Link>
+              <Link
+                to="/post-trade?type=export"
+                className="bg-nature-700 hover:bg-nature-800 text-white font-semibold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 whitespace-nowrap shadow-sm transition"
+              >
+                <PackageCheck className="w-3.5 h-3.5" />
+                <span>Post Export Trade</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Visual Image Banner Strip - International Freight & Logistics */}
-      <section className="bg-white border-y border-slate-200 py-8">
+      <section className="bg-slate-50 border-b border-slate-200 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="relative rounded-2xl overflow-hidden h-32 group shadow-sm">
@@ -331,7 +517,7 @@ export default function Home() {
       </section>
 
       {/* 4-Step Trade Lifecycle Architecture */}
-      <section className="py-16 bg-slate-50">
+      <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-14">
             <span className="text-xs font-bold text-nature-700 uppercase tracking-widest bg-nature-100 px-3 py-1 rounded-full">
@@ -347,7 +533,7 @@ export default function Home() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Step 1 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative">
+            <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200 shadow-sm relative">
               <div className="w-10 h-10 rounded-xl bg-nature-100 text-nature-800 font-bold flex items-center justify-center text-sm mb-4">
                 01
               </div>
@@ -360,7 +546,7 @@ export default function Home() {
             </div>
 
             {/* Step 2 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative">
+            <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200 shadow-sm relative">
               <div className="w-10 h-10 rounded-xl bg-maritime-100 text-maritime-800 font-bold flex items-center justify-center text-sm mb-4">
                 02
               </div>
@@ -373,7 +559,7 @@ export default function Home() {
             </div>
 
             {/* Step 3 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative">
+            <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200 shadow-sm relative">
               <div className="w-10 h-10 rounded-xl bg-earth-100 text-earth-800 font-bold flex items-center justify-center text-sm mb-4">
                 03
               </div>
@@ -386,7 +572,7 @@ export default function Home() {
             </div>
 
             {/* Step 4 */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm relative">
+            <div className="bg-slate-50 p-6 rounded-3xl border border-slate-200 shadow-sm relative">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-sm mb-4">
                 04
               </div>
@@ -397,82 +583,6 @@ export default function Home() {
                 Both parties execute contracts under Incoterms 2020 rules with Letter of Credit (LC) or escrow. Admin collects brokerage upon successful clearance.
               </p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Verified Trade Opportunities */}
-      <section className="py-16 bg-white border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-10 gap-4">
-            <div>
-              <span className="text-xs font-bold text-maritime-700 uppercase tracking-widest bg-maritime-50 px-3 py-1 rounded-full">
-                Active Global Requirements
-              </span>
-              <h2 className="font-heading font-bold text-3xl text-slate-900 mt-2">
-                Featured Export Offers & Import Inquiries
-              </h2>
-              <p className="text-slate-600 text-sm mt-1">
-                Verified trade orders cleared through our regulatory compliance algorithm.
-              </p>
-            </div>
-
-            <Link
-              to="/marketplace"
-              className="text-sm font-semibold text-nature-800 hover:text-nature-900 flex items-center gap-1 group self-end"
-            >
-              <span>View All Verified Leads</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {[1, 2].map(n => (
-                <div key={n} className="h-64 bg-slate-100 rounded-3xl animate-pulse"></div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {featuredListings.map((listing) => (
-                <TradeCard
-                  key={listing._id || listing.id}
-                  listing={listing}
-                  onConnect={(l) => {
-                    setSelectedTrade(l);
-                    setIsConnectOpen(true);
-                  }}
-                  onViewCompliance={(l) => {
-                    setSelectedTrade(l);
-                    setIsComplianceOpen(true);
-                  }}
-                />
-              ))}
-            </div>
-          )}
-
-          <div className="mt-10 p-6 rounded-3xl bg-nature-50 border border-nature-200 flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-nature-700 text-white flex items-center justify-center font-bold">
-                <Globe2 className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="font-heading font-bold text-base text-slate-900">
-                  Have goods to Export or looking for International Suppliers?
-                </h4>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  List your requirement today. Our automated engine will pre-check compliance rules before publication.
-                </p>
-              </div>
-            </div>
-
-            <Link
-              to="/post-trade"
-              className="bg-nature-700 hover:bg-nature-800 text-white font-semibold px-5 py-3 rounded-xl text-xs flex items-center gap-2 whitespace-nowrap shadow-sm transition"
-            >
-              <span>Post Your Trade Requirement</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
           </div>
         </div>
       </section>

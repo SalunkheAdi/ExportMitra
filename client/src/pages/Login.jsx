@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Globe2, ShieldCheck, Lock, User, ArrowRight, Key } from 'lucide-react';
+import { Globe2, ShieldCheck, Lock, User, ArrowRight } from 'lucide-react';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/marketplace';
 
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
@@ -21,7 +23,7 @@ export default function Login() {
       if (res.user?.role === 'admin' || res.user?.username === 'Admin.adi') {
         navigate('/admin');
       } else {
-        navigate('/marketplace');
+        navigate(redirectTo);
       }
     } catch (err) {
       setError(err.message || 'Login failed.');
@@ -52,37 +54,30 @@ export default function Login() {
           </p>
         </div>
 
-        {/* 1-Click Quick Demo Profiles */}
+        {/* 1-Click Quick Demo Profile */}
         <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-2">
           <p className="font-bold text-slate-700 flex items-center justify-between">
-            <span>Quick Login Profiles:</span>
+            <span>Quick Member Demo Profile:</span>
             <span className="text-[10px] text-nature-700 bg-nature-100 px-2 py-0.5 rounded font-medium">
               Demo Credentials
             </span>
           </p>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <button
-              type="button"
-              onClick={() => handleQuickLogin('Admin.adi', 'Aditya@1138')}
-              className="bg-white hover:bg-red-50 border border-red-200 py-2 px-2.5 rounded-xl text-left font-bold text-red-900 transition flex items-center gap-1.5"
-            >
-              <Key className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
-              <div>
-                <span className="block leading-tight">👑 Aditya (Admin)</span>
-                <span className="block text-[10px] text-slate-400 font-normal">User ID: Admin.adi</span>
-              </div>
-            </button>
-
+          <div className="text-[11px]">
             <button
               type="button"
               onClick={() => handleQuickLogin('rajesh.export', 'Trader@123')}
-              className="bg-white hover:bg-nature-50 border border-nature-200 py-2 px-2.5 rounded-xl text-left font-bold text-nature-900 transition flex items-center gap-1.5"
+              className="w-full bg-white hover:bg-nature-50 border border-nature-200 py-2.5 px-3 rounded-xl text-left font-bold text-nature-900 transition flex items-center justify-between gap-2"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-nature-600 flex-shrink-0" />
-              <div>
-                <span className="block leading-tight">📦 Global Trader</span>
-                <span className="block text-[10px] text-slate-400 font-normal">User ID: rajesh.export</span>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-nature-600 flex-shrink-0" />
+                <div>
+                  <span className="block leading-tight">📦 Global Trader (Rajesh Sharma)</span>
+                  <span className="block text-[10px] text-slate-400 font-normal">User ID: rajesh.export</span>
+                </div>
               </div>
+              <span className="text-[10px] text-nature-700 bg-nature-50 px-2 py-0.5 rounded border border-nature-200">
+                Use Demo
+              </span>
             </button>
           </div>
         </div>
@@ -102,7 +97,7 @@ export default function Login() {
               <input
                 type="text"
                 required
-                placeholder="Enter User ID (e.g. Admin.adi or your username)"
+                placeholder="Enter your User ID or username"
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
                 className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-nature-500 focus:outline-none"

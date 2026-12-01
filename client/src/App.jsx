@@ -59,6 +59,22 @@ export default function App() {
                 }
               />
               <Route
+                path="/post-import"
+                element={
+                  <ProtectedRoute>
+                    <PostTrade initialType="import" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/post-export"
+                element={
+                  <ProtectedRoute>
+                    <PostTrade initialType="export" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/guides"
                 element={
                   <ProtectedRoute>

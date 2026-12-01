@@ -15,6 +15,7 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { ALL_ACTIVE_COUNTRIES } from '../data/countries';
+import { SAMPLE_TRADES } from '../data/tradesData';
 
 const CATEGORIES = [
   'All Categories',
@@ -54,7 +55,22 @@ export default function Marketplace() {
         setListings(res.listings);
       }
     } catch (err) {
-      console.error('Error fetching trade board', err);
+      console.warn('Backend offline, loading baseline trades:', err);
+      const filtered = SAMPLE_TRADES.filter((l) => {
+        if (typeFilter !== 'all' && l.type !== typeFilter) return false;
+        if (categoryFilter !== 'All Categories' && l.category !== categoryFilter) return false;
+        if (countryFilter && l.originCountry !== countryFilter && l.destinationCountry !== countryFilter) return false;
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          return (
+            l.title.toLowerCase().includes(q) ||
+            (l.hsCode || '').toLowerCase().includes(q) ||
+            l.description.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+      setListings(filtered);
     } finally {
       setLoading(false);
     }

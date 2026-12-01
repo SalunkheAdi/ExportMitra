@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Globe2, ShieldCheck, Lock, Mail, Building2, Phone, User, ArrowRight } from 'lucide-react';
 
@@ -10,6 +10,8 @@ const GLOBAL_COUNTRIES = ALL_ACTIVE_COUNTRIES;
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/marketplace';
 
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
@@ -39,7 +41,7 @@ export default function Register() {
         phone,
         iec_number: iecNumber
       });
-      navigate('/marketplace');
+      navigate(redirectTo);
     } catch (err) {
       setError(err.message || 'Registration failed.');
     } finally {
@@ -174,7 +176,7 @@ export default function Register() {
           </div>
 
           <div className="p-3 rounded-xl bg-slate-100 text-slate-600 text-[11px] leading-relaxed">
-            🔒 <strong>Admin Brokerage & Lead Privacy:</strong> Your phone number and email are securely stored in PostgreSQL and delivered to the platform Admin so that transactions are vetted and brokered safely without unauthorized bypassing.
+            🔒 <strong>Admin Brokerage & Lead Privacy:</strong> Your phone number and email are securely encrypted and handled exclusively through our trade brokerage desk so that transactions are vetted safely without unauthorized bypassing.
           </div>
 
           <button

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { 
@@ -9,7 +9,9 @@ import {
   CheckCircle2, 
   Lock, 
   ArrowRight, 
-  Package
+  Package,
+  ShoppingCart,
+  PackageCheck
 } from 'lucide-react';
 
 import { ACTIVE_CORRIDORS, ALL_ACTIVE_COUNTRIES } from '../data/countries';
@@ -31,16 +33,43 @@ const CATEGORIES = [
 const INCOTERMS = ['FOB', 'CIF', 'CFR', 'EXW', 'DDP', 'CIP', 'DAP'];
 const UNITS = ['MT', 'KG', 'Pieces', 'Containers (TEU)', 'Liters', 'Barrels', 'Bales'];
 
-export default function PostTrade() {
+export default function PostTrade({ initialType }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const urlType = searchParams.get('type');
+  const resolvedType = (urlType === 'import' || urlType === 'export')
+    ? urlType
+    : (initialType === 'import' || initialType === 'export' ? initialType : 'export');
 
-  const [type, setType] = useState('export'); // 'export' or 'import'
+  const [type, setType] = useState(resolvedType); // 'export' or 'import'
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Agriculture & Food');
   const [hsCode, setHsCode] = useState('');
-  const [originCountry, setOriginCountry] = useState('India');
-  const [destinationCountry, setDestinationCountry] = useState('USA');
+  const [originCountry, setOriginCountry] = useState(resolvedType === 'import' ? 'USA' : 'India');
+  const [destinationCountry, setDestinationCountry] = useState(resolvedType === 'import' ? 'India' : 'USA');
+
+  useEffect(() => {
+    setType(resolvedType);
+    if (resolvedType === 'import') {
+      setOriginCountry((prev) => (prev === 'India' ? 'USA' : prev));
+      setDestinationCountry('India');
+    } else {
+      setOriginCountry('India');
+      setDestinationCountry((prev) => (prev === 'India' ? 'USA' : prev));
+    }
+  }, [resolvedType]);
+
+  const handleSelectType = (selectedType) => {
+    setType(selectedType);
+    if (selectedType === 'import') {
+      setOriginCountry('USA');
+      setDestinationCountry('India');
+    } else {
+      setOriginCountry('India');
+      setDestinationCountry('USA');
+    }
+  };
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('MT');
   const [priceUSD, setPriceUSD] = useState('');
@@ -130,15 +159,19 @@ export default function PostTrade() {
         
         {/* Header */}
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-nature-100 text-nature-800 text-xs font-bold mb-3">
-            <Package className="w-4 h-4 text-nature-700" />
-            <span>Live Rule Pre-Check Portal</span>
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-3 ${
+            type === 'import'
+              ? 'bg-maritime-100 text-maritime-900'
+              : 'bg-nature-100 text-nature-800'
+          }`}>
+            {type === 'import' ? <ShoppingCart className="w-4 h-4 text-maritime-700" /> : <PackageCheck className="w-4 h-4 text-nature-700" />}
+            <span>{type === 'import' ? 'Import Buyer Trade Portal' : 'Export Seller Trade Portal'}</span>
           </div>
           <h1 className="font-heading font-extrabold text-3xl text-slate-900 tracking-tight">
-            Post Import or Export Requirement
+            {type === 'import' ? 'Post Import Trade Requirement' : 'Post Export Trade Offer'}
           </h1>
           <p className="text-xs text-slate-600 mt-1">
-            Our PostgreSQL compliance engine verifies destination country laws in real time. Direct phone and email are protected and sent exclusively to the Admin.
+            Our real-time compliance engine verifies destination country laws before listing. Direct phone and email are protected and sent exclusively to the Admin Desk.
           </p>
         </div>
 
@@ -219,7 +252,7 @@ export default function PostTrade() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setType('export')}
+                  onClick={() => handleSelectType('export')}
                   className={`p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-3 ${
                     type === 'export'
                       ? 'border-emerald-700 bg-emerald-50/60 text-emerald-950 font-bold'
@@ -235,7 +268,7 @@ export default function PostTrade() {
 
                 <button
                   type="button"
-                  onClick={() => setType('import')}
+                  onClick={() => handleSelectType('import')}
                   className={`p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-3 ${
                     type === 'import'
                       ? 'border-maritime-800 bg-maritime-50/60 text-maritime-950 font-bold'

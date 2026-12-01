@@ -95,14 +95,6 @@ export default function Footer() {
                 <Phone className="w-4 h-4 text-nature-400" />
                 <span>+91 98765 43210 / +1 (800) EXIM-DEAL</span>
               </div>
-              <div className="pt-2">
-                <Link 
-                  to="/admin" 
-                  className="inline-block text-xs text-red-300 bg-red-950/80 border border-red-800 px-3 py-1.5 rounded-lg hover:bg-red-900 transition"
-                >
-                  Admin Secure Portal Login &rarr;
-                </Link>
-              </div>
             </div>
           </div>
         </div>

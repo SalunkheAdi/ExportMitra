@@ -84,7 +84,7 @@ export default function Dashboard() {
               <h3 className="font-heading font-bold text-lg text-slate-900">
                 My Posted Trade Requirements ({myTrades.length})
               </h3>
-              <span className="text-xs text-slate-500">PostgreSQL Cloud Record</span>
+              <span className="text-xs text-slate-500">Verified Cloud Record</span>
             </div>
 
             {loading ? (

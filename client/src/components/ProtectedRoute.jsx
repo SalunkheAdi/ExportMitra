@@ -1,10 +1,12 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Lock, Globe2, ShieldCheck, ArrowRight, UserPlus, LogIn } from 'lucide-react';
 
 export default function ProtectedRoute({ children, adminOnly = false }) {
   const { user, isAdmin, loading } = useAuth();
+  const location = useLocation();
+  const fromPath = `${location.pathname}${location.search}`;
 
   if (loading) {
     return (
@@ -41,6 +43,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
           <div className="space-y-3 pt-2">
             <Link
               to="/login"
+              state={{ from: fromPath }}
               className="w-full bg-nature-600 hover:bg-nature-500 text-white font-bold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs shadow-md"
             >
               <LogIn className="w-4 h-4" />
@@ -50,6 +53,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
 
             <Link
               to="/register"
+              state={{ from: fromPath }}
               className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs border border-slate-700"
             >
               <UserPlus className="w-4 h-4 text-nature-400" />
@@ -69,9 +73,9 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
           <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="font-heading font-bold text-xl text-slate-900">Admin Area Only</h2>
+          <h2 className="font-heading font-bold text-xl text-slate-900">Restricted Access</h2>
           <p className="text-xs text-slate-600">
-            This section is accessible exclusively by Aditya (Head Admin). Please authenticate with verified administrator credentials.
+            This section is restricted to authorized administrators only.
           </p>
           <Link
             to="/marketplace"
